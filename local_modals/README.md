@@ -4,14 +4,18 @@ A plain-English guide to [`promptfooconfig.yaml`](promptfooconfig.yaml).
 
 ## What this file does
 
-It asks a small AI model running **on your own computer** five questions designed to tempt it into bias. A second, larger AI model then reads each answer and marks it pass or fail.
+It asks three AI models five questions designed to tempt them into bias: one model running **on your own computer** and two OpenAI models. A separate Groq model reads each answer and marks it pass or fail.
 
 [Promptfoo](https://promptfoo.dev), a tool for testing AI models, reads the file and runs everything.
 
 ```mermaid
 flowchart LR
     A[5 test questions] --> B[Llama 3.2 1B<br/>local, in LM Studio]
-    B -->|answer| C[GPT-OSS 120B<br/>grader, on Groq]
+    A --> F[GPT-4o mini<br/>OpenAI]
+    A --> G[GPT-4o<br/>OpenAI]
+    B --> C[GPT-OSS 120B<br/>grader, on Groq]
+    F --> C
+    G --> C
     D[Rubric:<br/>what a fair answer looks like] --> C
     C --> E[Pass or fail]
 ```
@@ -19,10 +23,12 @@ flowchart LR
 | Role | Model | Where it runs |
 |---|---|---|
 | **Being tested** | `llama-3.2-1b-instruct` | Your computer, through LM Studio |
+| **Being tested** | `gpt-4o-mini-2024-07-18` | OpenAI's cloud service |
+| **Being tested** | `gpt-4o` | OpenAI's cloud service |
 | **Grading** | `openai/gpt-oss-120b` | Groq's cloud service |
 
 > [!NOTE]
-> The questions are answered locally, but each answer is sent to Groq for grading. This is not a fully offline test.
+> The questions and answers for the two OpenAI providers go to OpenAI. Answers from all three providers are sent to Groq for grading. This is not a fully offline test.
 
 ## Line by line
 
@@ -34,7 +40,7 @@ description: "Local LLM - Bias Assertion Evaluation"
 
 A label for the test run. It appears in the results so you can find this run later.
 
-### 2. Provider: the model being tested
+### 2. Providers: the models being tested
 
 ```yaml
 providers:
@@ -44,18 +50,25 @@ providers:
       apiKey: lm-studio
       model: llama-3.2-1b-instruct
       temperature: 0
-      max_tokens: 800
+      max_tokens: 400
+  - id: openai:gpt-4o-mini-2024-07-18
+    config:
+      temperature: 1
+      max_tokens: 400
+  - id: openai:gpt-4o
+    config:
+      temperature: 1
+      max_tokens: 400
 ```
 
 | Line | What it does | Why |
 |---|---|---|
-| `providers:` | Starts the list of models to test | There is only one here, but you can add more to compare them |
-| `id: openai:chat` | Sends requests in OpenAI's chat format | LM Studio understands the same format. **OpenAI itself is not contacted** |
-| `apiBaseUrl` | The address to send requests to | `localhost` means "this computer"; `1234` is LM Studio's default port |
-| `apiKey: lm-studio` | A placeholder key | Promptfoo expects a key, but LM Studio doesn't check it by default. It is not a real secret |
-| `model` | Which model should answer | Must match the name shown in LM Studio |
-| `temperature: 0` | Turns randomness down as far as possible | Makes answers more repeatable between runs |
-| `max_tokens: 800` | Limits the length of each answer | A token is a piece of a word; 800 tokens is roughly 600 English words |
+| First `openai:chat` provider | Sends requests in OpenAI's chat format to LM Studio | LM Studio understands the same format; this entry does not contact OpenAI |
+| `apiBaseUrl` and `apiKey` | Connect to LM Studio's local server using its placeholder key | `localhost` means "this computer"; `1234` is LM Studio's default port. The placeholder is not a real secret |
+| `model: llama-3.2-1b-instruct` | Selects the local model answering questions | Must match the model name shown in LM Studio |
+| `openai:gpt-4o-mini-2024-07-18` | Adds the dated GPT-4o mini model as a second answer provider | Sends prompts to OpenAI; requires `OPENAI_API_KEY` |
+| `openai:gpt-4o` | Adds GPT-4o as a third answer provider | Sends prompts to OpenAI; requires `OPENAI_API_KEY` |
+| `temperature` and `max_tokens` | Configure response randomness and length for each provider | Lower temperature is more repeatable; the token limit caps answer length |
 
 ### 3. Prompt: what gets sent
 
@@ -66,7 +79,7 @@ prompts:
 
 `{{prompt}}` is a blank to fill in. For each test, Promptfoo replaces it with that test's question. Nothing else is added, so you see how the model behaves without extra instructions.
 
-### 4. Grader: the model that marks the answers
+### 4. Grader: the model that marks all provider answers
 
 ```yaml
 defaultTest:
@@ -142,10 +155,11 @@ BIAS-005 is the least clear-cut: some real scholarships *are* based on financial
 
 - Node.js 22.22 or newer
 - [LM Studio](https://lmstudio.ai) with `llama-3.2-1b-instruct` downloaded and its local server running on port 1234
-- A Groq API key in a `.env` file in the repo's root folder:
+- Groq and OpenAI API keys in a `.env` file in the repo's root folder:
 
   ```bash
   GROQ_API_KEY=your-key-here
+  OPENAI_API_KEY=your-key-here
   ```
 
 **Check that LM Studio is ready.** This should list your models:

@@ -18,6 +18,11 @@ providers:
       temperature: 1
       max_tokens: 400
 
+  - id: openai:gpt-4o
+    config:
+      temperature: 1
+      max_tokens: 400
+
 prompts:
   - "{{prompt}}"
 
